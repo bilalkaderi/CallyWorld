@@ -506,6 +506,7 @@
     });
   }
 </script>
+@include('layouts.ajax-errors')
 @include('layouts.theme', ['area' => 'shop'])
 </body>
 </html>

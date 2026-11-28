@@ -333,6 +333,7 @@
   &copy; {{ date('Y') }} CallyWorld · Developed by Bilal Kaderi
 </footer>
 
+@include('layouts.ajax-errors')
 @include('layouts.theme', ['area' => 'shop'])
 </body>
 </html>

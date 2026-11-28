@@ -990,4 +990,5 @@ function decrease(id){
     </div>
   </div>
 </section>
+@include('layouts.ajax-errors')
 @include('layouts.theme', ['area' => 'shop'])
