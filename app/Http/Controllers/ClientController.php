@@ -455,7 +455,7 @@ class ClientController extends Controller
   {
       $request->validate([
         'name' => 'required|string|max:255',
-        'phone' => 'nullable|string|max:30',
+        'phone' => 'required|string|max:30',
         'address' => 'nullable|string|max:255',
         'cardNumber' => 'nullable|string|max:30',
       ]);
