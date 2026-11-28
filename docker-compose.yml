@@ -1,0 +1,44 @@
+# The app and a MariaDB database, for a VPS or for trying the production build locally.
+#
+#   cp .env.production.example .env.production   # then fill it in
+#   docker compose --env-file .env.production up -d --build
+#
+# The site is then on http://localhost:8080 (or the HOST_PORT you set).
+services:
+  app:
+    build: .
+    image: callyworld:latest
+    env_file: .env.production
+    environment:
+      DB_HOST: db
+      DB_PORT: 3306
+      PORT: 8080
+    ports:
+      # Set HOST_PORT to publish the site on another port of the server.
+      - "${HOST_PORT:-8080}:8080"
+    volumes:
+      - uploads-img:/var/www/html/public/img
+      - uploads-profiles:/var/www/html/public/profiles
+      - uploads-videos:/var/www/html/public/videos
+      - logs:/var/www/html/storage/logs
+    depends_on:
+      - db
+    restart: unless-stopped
+
+  db:
+    image: mariadb:10.11
+    environment:
+      MARIADB_DATABASE: ${DB_DATABASE:-callyworld}
+      MARIADB_USER: ${DB_USERNAME:-callyworld}
+      MARIADB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env.production}
+      MARIADB_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - db-data:/var/lib/mysql
+    restart: unless-stopped
+
+volumes:
+  db-data:
+  uploads-img:
+  uploads-profiles:
+  uploads-videos:
+  logs:
