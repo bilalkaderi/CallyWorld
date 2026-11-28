@@ -92,7 +92,7 @@ return [
     */
 
     // Where the homepage contact form is delivered.
-    'contact_address' => env('MAIL_CONTACT_ADDRESS', env('MAIL_FROM_ADDRESS', 'no-reply@callyworld.test')),
+    'contact_address' => env('MAIL_CONTACT_ADDRESS') ?: env('MAIL_FROM_ADDRESS', 'no-reply@callyworld.test'),
 
     'from' => [
         'address' => env('MAIL_FROM_ADDRESS', 'no-reply@callyworld.test'),
