@@ -850,7 +850,7 @@
       });
         $.ajax({
             url:"{{ route('deleteProduct') }}",
-            method:'get',
+            method:'post',
             data: {id:id},
             success: function(output){
                 $("#box_"+id).fadeOut();
