@@ -13,7 +13,7 @@ return new class extends Migration
      */
     public function up()
     {
-        Schema::create('deliveryMan', function (Blueprint $table) {
+        Schema::create('deliveryman', function (Blueprint $table) {
             $table->id();
             $table->string('username')->unique();
             $table->string('password');
@@ -29,6 +29,6 @@ return new class extends Migration
      */
     public function down()
     {
-        Schema::dropIfExists('deliveryMan');
+        Schema::dropIfExists('deliveryman');
     }
 };
