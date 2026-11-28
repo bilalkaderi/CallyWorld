@@ -93,24 +93,46 @@ The seeder can be run again (`php artisan db:seed`) without creating duplicates.
 - **E-mail:** by default, verification e-mails are written to `storage/logs/laravel.log` instead of being sent. Set the `MAIL_*` values in `.env` to send real mail.
 - **Card payments:** add your Stripe test keys as `STRIPE_KEY` and `STRIPE_SECRET` in `.env`. Everything else works without them.
 
+### Run the production build locally with Docker
+
+```bash
+cp .env.production.example .env.production   # set APP_KEY, DB_PASSWORD, and APP_URL=http://localhost:8080
+docker compose --env-file .env.production up -d --build
+```
+
+## Deployment
+
+See [DEPLOY.md](DEPLOY.md) for running CallyWorld on a VPS with Docker, on a container platform, or on shared hosting.
+
+## Security
+
+- Every route that changes data is a POST route covered by CSRF protection.
+- Suppliers, buyers and couriers each have their own sign-in check (`auth`, `client` and `courier` middleware), and every action loads rows through the signed-in account, so changing an id in a request can't reach someone else's products, orders or comments.
+- Prices and totals are always computed on the server from the product table.
+- Database queries use bound parameters; user text is escaped wherever HTML is built on the server.
+- Uploads must be real images or videos and get generated file names.
+- Passwords are hashed, and sign-in forms are rate-limited.
+
 ## Project structure
 
 ```
 app/Http/Controllers/   AdminController, UserController (artists), ClientController (buyers),
                         DeliveryController, PaymentController, HomeController, CustomAuthController
+app/Http/Middleware/    EnsureClientIsSignedIn, EnsureCourierIsSignedIn, AdminMiddleware, ...
 app/Models/             Eloquent models (Product, Cart, Order, Client, User, ...)
 app/Services/           CartCheckout: prices the cart from the database and creates the orders
 database/migrations/    Database schema
 database/seeders/       Demo data
-resources/views/        Blade templates (admin/, auth/, delivery/, storefront pages)
-routes/web.php          All web routes
+resources/views/        Blade templates (admin/, auth/, delivery/, errors/, storefront pages)
+routes/web.php          All web routes, grouped by who may use them
+tests/Feature/          Feature tests for sign-in, access control and checkout
+Dockerfile, docker/     Production image (PHP 8.2 + Apache)
 ```
 
 ## Roadmap
 
 - Move data access out of Blade views into controllers
-- Protect state-changing GET routes with POST and CSRF
-- Add feature tests for the order and checkout flow
+- Store uploads on a cloud disk (S3 or similar) instead of `public/`
 
 ## Author
 
