@@ -42,14 +42,11 @@ class ClientController extends Controller
         'recipient'=>$request->email,
         'to'=>$request->name,
         'token'=> $c->verification_token,
-        'from'=>'CallyWorld@management.com',
-        'fromName'=>'Bilal',
         'subject'=>'Verification Link'
       ];
 
       Mail::send('layouts.email-template-client', $data, function($message) use ($data) {
         $message->to($data['recipient'])
-        ->from($data['from'],$data['fromName'])
         ->subject($data['subject']);
       });
 
@@ -86,10 +83,12 @@ class ClientController extends Controller
           $c = Client::where('email', '=', $request->email)->first();
 
           if($c != null) {
-              if(Hash::check($request->password, $c->password)){
+              if(Hash::check((string)$request->password, $c->password)){
                 session()->pull('clientemail');
+                // New session id after login, so a session id planted before login is useless.
+                $request->session()->regenerate();
 
-                session(['clientemail'=>$request->email]);
+                session(['clientemail'=>$c->email]);
                 Session::save();
                 session()->put('items', [    ['id' => '0', 'quantity' => 0, 'price' => 0],  ]);
                 $items = session('items');
@@ -103,8 +102,7 @@ class ClientController extends Controller
                 session()->forget('items.'.$index);
                 Session::save();
                 return response()->json([
-                    'success' =>'Logged in successfully.',
-                    'client' => $c
+                    'success' =>'Logged in successfully.'
                     ]);
               }
               else{
@@ -122,136 +120,73 @@ class ClientController extends Controller
 
 }
 
-  public function placeorder(Request $request){
-    $p = Product::find($request->productId);
-    /*$o = DB::table('orders')->insert([
-        'name' => $request->name,
-        'productId'=>$request->productId,
-        'clientId'=>'1',
-        'userId' => $request->userId,
-        'quantity' => $request->quantity,
-        'total_price'=> $request->quantity,
-        'status' => 'pending'
-  ]);*/
-
-    $o = Order::create(['name' => $p->name,
-                        'productId'=>$request->productId,
-                        'userId' => $request->userId,
-                        'clientId'=> $request->clientId,
-                        'quantity' => $request->quantity,
-                        'total_price'=> ($request->quantity)*($p->price),
-                        'status' => 'pending',
-                    ]);
-
-      //$userprod = DB::select("select * from product where artistemail='Auth::user()->email'");
-      return response()->json([
-          'success' =>'Your order has been placed.'
-          ]);
-  }
-
-  public function deleteOrder(Request $request){
-      $o = Order::find($request->id);
-      if($o != null){
-        $o->delete();
-        return response()->json([
-          'success' =>'Order has been canceled'
-        ]);
-      }
-      else{
-        return response()->json([
-          'success' =>'Please try again!'
-        ]);
-      }
-  }
-
   public function rateUser(Request $request){
-    if(session()->has('clientemail'))
-    {
-      $rate=Rate::where('userId','=',$request->userid)->where('clientId','=',$request->clientid)->first();
-      if($rate != null){
-        $rate->rate=$request->rating;
-        $rate->save();
-      }
+    $request->validate([
+      'userid' => 'required|integer|exists:users,id',
+      'rating' => 'required|integer|between:1,5',
+    ]);
+    $client=$this->currentClient();
 
-      else{
-        $r = Rate::create([
-          'userId' => $request->userid,
-          'clientId' => $request->clientid,
-          'rate' => $request->rating,
-        ]);
-      }
+    Rate::updateOrCreate(
+      ['userId' => $request->userid, 'clientId' => $client->id],
+      ['rate' => $request->rating]
+    );
 
-      $count=Rate::where('userId','=',$request->userid)->count();
-      $sum=Rate::where('userId','=',$request->userid)->sum('rate');
-      $ratings=round($sum/$count,'1');
+    $ratings=round(Rate::where('userId','=',$request->userid)->avg('rate'),1);
 
-      return response()->json([
-        'success' =>'Thank you!',
-        'ratings'=>"Ratings: ☆ $ratings"
-      ]);
-    }
-    else{
-      return response()->json([
-        'success' =>'Sign in first!',
-      ]);
-    }
-
+    return response()->json([
+      'success' =>'Thank you!',
+      'ratings'=>"Ratings: ☆ $ratings"
+    ]);
   }
 
   public function rateProduct(Request $request){
-    if(session()->has('clientemail')){
-      $rate=Productrate::where('productId','=',$request->productid)->where('clientId','=',$request->clientid)->first();
-      if($rate != null){
-        $rate->rate=$request->rating;
-        $rate->save();
-      }
+    $request->validate([
+      'productid' => 'required|integer|exists:product,id',
+      'rating' => 'required|integer|between:1,5',
+    ]);
+    $client=$this->currentClient();
 
-      else{
-        $pr = Productrate::create([
-          'productId' =>$request->productid,
-          'clientId' => $request->clientid,
-          'rate' => $request->rating,
-        ]);
-      }
+    Productrate::updateOrCreate(
+      ['productId' => $request->productid, 'clientId' => $client->id],
+      ['rate' => $request->rating]
+    );
 
-      $count=Productrate::where('productId','=',$request->productid)->count();
-      $sum=Productrate::where('productId','=',$request->productid)->sum('rate');
-      $ratings=round($sum/$count,'1');
+    $ratings=round(Productrate::where('productId','=',$request->productid)->avg('rate'),1);
 
-      return response()->json([
-        'success' =>'Thank you!',
-        'ratings'=>"Ratings: $ratings"
-      ]);
-    }
-    else{
-      return response()->json([
-        'success' =>'Sign in first!',
-      ]);
-    }
-
+    return response()->json([
+      'success' =>'Thank you!',
+      'ratings'=>"Ratings: $ratings"
+    ]);
   }
 
   public function addcomment(Request $request){
-    if(session()->has('clientemail')){
-      $c = Comment::create([
-        'productId' => $request->id,
-        'clientId' => $request->cId,
-        'comment' => $request->comment,
-      ]);
-      return response()->json([
-        "success" =>"<tr><th style='padding:40px'>You</th>
-        <td style='padding:40px'>$request->comment</td>
-        </tr>"
-      ]);
-    }
-    else{
-      return response()->json([
-        'success' =>'Sign in first!'
-      ]);
-    }
+    $request->validate([
+      'id' => 'required|integer|exists:product,id',
+      'comment' => 'required|string|max:1000',
+    ]);
+    $client=$this->currentClient();
+
+    Comment::create([
+      'productId' => $request->id,
+      'clientId' => $client->id,
+      'comment' => $request->comment,
+    ]);
+    // The comment goes back into the page as HTML, so it is escaped first.
+    $comment=e($request->comment);
+    return response()->json([
+      "success" =>"<tr><th style='padding:40px'>You</th>
+      <td style='padding:40px'>$comment</td>
+      </tr>"
+    ]);
   }
+
   public function deleteComment(Request $request){
-      $c = Comment::find($request->id);
+      // Buyers can only delete their own comments.
+      $c = Comment::where('id', $request->id)->where('clientId', $this->currentClient()->id)->first();
+      if(!$c){
+        return response()->json(['success' =>'Comment not found.'], 404);
+      }
       $c->delete();
       return response()->json([
           'success' =>'Comment has been removed'
@@ -259,16 +194,7 @@ class ClientController extends Controller
   }
 
   public function cart(){
-    if(session()->has('clientemail')){
-      $email=session()->get('clientemail');
-      $c = Client::where('email', '=', $email)->first();
-      return view('cart',['client'=>$c]);
-    }
-    else{
-      return response()->json([
-        'success' =>'Sign in first!'
-      ]);
-    }
+    return view('cart',['client'=>$this->currentClient()]);
   }
   public function orderCart(Request $request){
       $c=Client::where('email','=',session('clientemail'))->first();
@@ -344,20 +270,24 @@ class ClientController extends Controller
     }
   }
 
-  public function removeFromCart(Request $request){
-      $id=$request->id;
-      session_start();
-      // $items=session()->get('items');
-      $items = session('items');
+  /** Position of a product in the session cart, or null. Cart ids are stored as strings. */
+  private function cartIndex(array $items, $id)
+  {
       foreach($items as $key => $item) {
-          if ($item['id'] === $id) {
-              $index = $key;
-              break;
+          if ((string)$item['id'] === (string)$id) {
+              return $key;
           }
       }
+      return null;
+  }
 
-      session()->forget('items.'.$index);
-      Session::save();
+  public function removeFromCart(Request $request){
+      $items = session('items', []);
+      $index = $this->cartIndex($items, $request->id);
+      if($index !== null){
+        session()->forget('items.'.$index);
+        Session::save();
+      }
 
       return response()->json([
           'success' =>'Item removed!'
@@ -365,262 +295,206 @@ class ClientController extends Controller
   }
 
   public function increase(Request $request){
-      $id=$request->id;
-      $p=Product::find($request->id);
-      session_start();
-      // $items=session()->get('items');
-      $items = session('items');
-      foreach($items as $key => $item) {
-          if ($item['id'] === $id) {
-            if($items[$key]['quantity']<5){
-              $items[$key]['quantity']++;
-              break;
-          }
-          else{
-            break;
-          }
-      }}
-      session(['items' => $items]);
-      Session::save();
+      $items = session('items', []);
+      $index = $this->cartIndex($items, $request->id);
+      if($index !== null && $items[$index]['quantity'] < 5){
+        $items[$index]['quantity']++;
+        session(['items' => $items]);
+        Session::save();
+      }
 
       return response()->json([
           'success' =>'increased'
       ]);
   }
-  public function decrease(Request $request){
-      $id=$request->id;
-      session_start();
-      // $items=session()->get('items');
-      $items = session('items');
-      foreach($items as $key => $item) {
-          if ($item['id'] === $id) {
-            if($items[$key]['quantity']>1){
-              $items[$key]['quantity']--;
-              break;
-            }
-            else{
-              break;
-            }
-          }
-      }
-      session(['items' => $items]);
-      Session::save();
 
-      $p=DB::table('product')->where('id', $id)->first();
+  public function decrease(Request $request){
+      $p = Product::find($request->id);
       if(!$p){
         abort(404);
       }
 
-      $price=$p->price;
-      $prom=$p->promotion;
-      if($prom > 0){
-        $newpr=$price-(($prom/100)*$price);
-      }
-      else{
-        $newpr=$price;
+      $items = session('items', []);
+      $index = $this->cartIndex($items, $request->id);
+      if($index !== null && $items[$index]['quantity'] > 1){
+        $items[$index]['quantity']--;
+        session(['items' => $items]);
+        Session::save();
       }
 
       return response()->json([
         'success' =>'decreased',
-          'price' =>$newpr
+        'price' =>$p->finalPrice()
       ]);
   }
 
-  // public function sendMessage(Request $request){
-  //   // $user=User::find($request->userid)->first();
-  //   // $client=DB::select("select name from client where id=$request->clientid");
-  //   $dt=now()->format('Y-m-d H:i:s');
-  //   Storage::disk('public')->put($request->name.'.txt', '['.$dt.']  You: '.$request->message);
-  //     $m = Message::create([
-  //       'userId' => $request->userid,
-  //       'clientId' => $request->clientid,
-  //       'message' => "From: $request->fName $request->lName,
-  //       $request->message",
-  //     ]);
-  //     return response()->json([
-  //         "success" =>"Your message has been sent.."
-  //     ]);
-  // }
+  public function sendEmail(Request $request){
+    $request->validate([
+      'to' => 'required|email|exists:users,email',
+      'subject' => 'required|string|max:150',
+      'message' => 'required|string|max:5000',
+    ]);
+    $client = $this->currentClient();
+    $u = User::where('email','=',$request->to)->first();
 
-
-public function sendEmail(Request $request){
-  $u=User::where('email','=',$request->to)->first();
     $data = [
-      'recipient'=>$request->to,
+      'recipient'=>$u->email,
       'recipientName'=>$u->name,
-      'from'=>$request->clientemail,
-      'clientname'=>$request->clientname,
+      'clientname'=>$client->name,
+      'clientemail'=>$client->email,
       'subject'=>$request->subject,
       'body'=>$request->message
     ];
 
+    // Sent from the site's own address; replies go to the buyer.
     Mail::send('layouts.email-clientToUser', $data, function($message) use ($data) {
       $message->to($data['recipient'])
-      ->from($data['from'],$data['clientname'])
+      ->replyTo($data['clientemail'], $data['clientname'])
       ->subject($data['subject']);
     });
-
-
 
     return response()->json([
         "success" =>'Success'
     ]);
-
-}
-
-  public function subscribe(Request $request){
-    $uid=$request->userid;
-    $cid=$request->clientid;
-    $user=DB::table('users')->where("id","=","$uid")->first();
-    $client=DB::table('client')->where("id","=","$cid")->first();
-    if($user != null && $client->status != 'pending'){
-      if($user->subscribers != null){
-        $subscribers=json_decode($user->subscribers, true);
-        $subscribers[]=$cid;
-        $newSubscribers=json_encode($subscribers);
-
-        DB::table('users')->where('id', $uid)->update(['subscribers' => $newSubscribers]);
-      }
-      else{
-        $subscribers[]=$cid;
-        $newSubscribers=json_encode($subscribers);
-
-        DB::table('users')->where('id', $uid)->update(['subscribers' => $newSubscribers]);
-      }
-      // $user->save();
-      $data = [
-        'recipient'=>$client->email,
-        'from'=>$user->email,
-        'fromName'=>$user->name,
-        'to'=>$client->name,
-        'subject'=>'New Supplier Followed',
-        'body'=>'Hello '.$client->name.', thanks for following my account.
-        You will now receive emails from me everytime I post a new product or make a new promotion.'
-      ];
-
-      Mail::send('layouts.email-subscription', $data, function($message) use ($data) {
-        $message->to($data['recipient'])
-        ->from($data['from'],$data['fromName'])
-        ->subject($data['subject']);
-      });
-
-      return response()->json([
-        "success" => "You, $client->name, followed $user->name account."
-      ]);
-    }
-    else{
-      return response()->json([
-        "success" => "Sign in first!"
-      ]);
-    }
-
-
-
   }
 
+  public function subscribe(Request $request){
+    $request->validate(['userid' => 'required|integer']);
+    $client = $this->currentClient();
+    $user = User::find($request->userid);
+    if($user == null || $client->status != 'verified'){
+      return response()->json([
+        "success" => "Verify your email first!"
+      ]);
+    }
+
+    $subscribers = json_decode($user->subscribers ?? '[]', true) ?: [];
+    if(!in_array($client->id, $subscribers)){
+      $subscribers[] = $client->id;
+    }
+    $user->subscribers = json_encode(array_values($subscribers));
+    $user->save();
+
+    $data = [
+      'recipient'=>$client->email,
+      'replyTo'=>$user->email,
+      'fromName'=>$user->name,
+      'to'=>$client->name,
+      'subject'=>'New Supplier Followed',
+      'body'=>'Hello '.$client->name.', thanks for following my account.
+      You will now receive emails from me everytime I post a new product or make a new promotion.'
+    ];
+
+    Mail::send('layouts.email-subscription', $data, function($message) use ($data) {
+      $message->to($data['recipient'])
+      ->replyTo($data['replyTo'], $data['fromName'])
+      ->subject($data['subject']);
+    });
+
+    return response()->json([
+      "success" => "You, $client->name, followed $user->name account."
+    ]);
+  }
 
   public function unsubscribe(Request $request){
-    $uid=$request->userid;
-    $cid=$request->clientid;
-    $user=DB::table('users')->where("id","=","$uid")->first();
-    $client=DB::table('client')->where("id","=","$cid")->first();
-    if($user != null && $client->status != 'pending'){
-      $subscribers=json_decode($user->subscribers, true);
-      $array = array_filter($subscribers, function($value) use ($cid) {
-          return $value != $cid;
-      });
-
-      $newSubscribers=json_encode($array);
-
-      DB::table('users')->where('id', $uid)->update(['subscribers' => $newSubscribers]);
-
-      $data = [
-        'recipient'=>$client->email,
-        'from'=>'CallyWorld@management.com',
-        'fromName'=>'Bilal',
-        'to'=>$client->name,
-        'subject'=>'Thank you,',
-        'body'=>'Hello '.$client->name.', you unfollowed '.$user->name.' account.
-        You won\'t receive new emails from his account.'
-      ];
-
-      Mail::send('layouts.email-subscription', $data, function($message) use ($data) {
-        $message->to($data['recipient'])
-        ->from($data['from'],$data['fromName'])
-        ->subject($data['subject']);
-      });
-
+    $request->validate(['userid' => 'required|integer']);
+    $client = $this->currentClient();
+    $user = User::find($request->userid);
+    if($user == null){
       return response()->json([
-        "success" => "You, $client->name, unfollowed $user->name account."
-      ]);
-    }
-    else{
-      return response()->json([
-        "success" => "Sign in first!"
+        "success" => "This supplier doesn't exist."
       ]);
     }
 
+    $subscribers = json_decode($user->subscribers ?? '[]', true) ?: [];
+    $user->subscribers = json_encode(array_values(array_filter($subscribers, function($value) use ($client) {
+        return $value != $client->id;
+    })));
+    $user->save();
 
+    $data = [
+      'recipient'=>$client->email,
+      'to'=>$client->name,
+      'subject'=>'Thank you,',
+      'body'=>'Hello '.$client->name.', you unfollowed '.$user->name.' account.
+      You won\'t receive new emails from this account.'
+    ];
 
+    Mail::send('layouts.email-subscription', $data, function($message) use ($data) {
+      $message->to($data['recipient'])
+      ->subject($data['subject']);
+    });
+
+    return response()->json([
+      "success" => "You, $client->name, unfollowed $user->name account."
+    ]);
   }
 
   public function addFav(Request $request){
-    $f=Favorite::where('productId','=',$request->id)->where('clientId','=',$request->clientId)->first();
+    $request->validate(['id' => 'required|integer|exists:product,id']);
+    $client = $this->currentClient();
+
+    $f=Favorite::where('productId','=',$request->id)->where('clientId','=',$client->id)->first();
     if($f != null){
       $f->delete();
       return response()->json([
         "color"=>"#eee"
       ]);
     }
-    else{
-      $f = Favorite::create([
-        'productId' => $request->id,
-        'clientId' => $request->clientId,
-      ]);
-      return response()->json([
-        "color"=>"red"
-      ]);
-    }
 
+    Favorite::create([
+      'productId' => $request->id,
+      'clientId' => $client->id,
+    ]);
+    return response()->json([
+      "color"=>"red"
+    ]);
   }
 
   public function updateClient(Request $request)
   {
-          $c = Client::find($request->id);
-            $c->name=$request->name;
-            $c->phone=$request->phone;
-            $c->address=$request->address;
-            $c->card_number=$request->cardNumber;
-            $c->save();
-              return response()->json([
-                  'success' =>'Your changes successfully saved.'
-                ]);
-      }
-
-
-
+      $request->validate([
+        'name' => 'required|string|max:255',
+        'phone' => 'nullable|string|max:30',
+        'address' => 'nullable|string|max:255',
+        'cardNumber' => 'nullable|string|max:30',
+      ]);
+      $c = $this->currentClient();
+      $c->name=$request->name;
+      $c->phone=$request->phone;
+      $c->address=$request->address;
+      $c->card_number=$request->cardNumber;
+      $c->save();
+      return response()->json([
+          'success' =>'Your changes successfully saved.'
+      ]);
+  }
 
   public function changePassword(Request $request)
   {
-          $c = Client::find($request->id);
-            if(Hash::check($request->oldpassword, $c->password)){
-              $c->password=Hash::make($request->newpassword);
-              $c->save();
-              return response()->json([
-                  'success' =>'Password changed successfully!'
-                  ]);
-            }
-            else{
-                return response()->json([
-                'success' =>'Old password is not correct.'
-                ]);
-              }
-        }
+      $c = $this->currentClient();
+      if(!Hash::check((string)$request->oldpassword, $c->password)){
+        return response()->json([
+          'success' =>'Old password is not correct.'
+        ]);
+      }
+      if(strlen((string)$request->newpassword) < 8){
+        return response()->json([
+          'success' =>'The new password must be at least 8 characters.'
+        ]);
+      }
+      $c->password=Hash::make($request->newpassword);
+      $c->save();
+      return response()->json([
+          'success' =>'Password changed successfully!'
+      ]);
+  }
 
-
-  public function logOut() {
+  public function logOut(Request $request) {
       session()->pull('clientemail');
-      session()->pull('clientpassword');
+      session()->pull('clientpassword'); // clears it from sessions created before the password fix
+      session()->put('items', []);
+      $request->session()->regenerate();
       return Redirect('/');
   }
 
