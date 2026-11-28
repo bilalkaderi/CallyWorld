@@ -29,27 +29,26 @@ class DeliveryController extends Controller
 
   public function deliveryprofile()
   {
-    if(session()->has('deliveryman')){
-      return view ('delivery/profile');
-    }
-    else{
-      return view ('delivery/login');
-
-    }
+    // The courier middleware has already checked the session.
+    return view ('delivery/profile');
   }
 
   public function deliveryResponse(Request $request)
   {
-    $cart=Cart::find($request->id);
-    if($cart!=null){
-      $cart->delivery_response=$request->response;
-      $cart->save();
+    $request->validate([
+      'id' => 'required|integer',
+      'response' => 'required|in:Delivered,Not Delivered',
+    ]);
 
-      return response()->json([
+    // Couriers can only answer for carts the admin assigned to them.
+    $courier=DeliveryMan::where('username', session('deliveryman'))->firstOrFail();
+    $cart=Cart::where('id', $request->id)->where('delivery_details', $courier->id)->firstOrFail();
+    $cart->delivery_response=$request->response;
+    $cart->save();
+
+    return response()->json([
       'success' =>'Response sent!'
-      ]);
-    }
-
+    ]);
   }
 
   public function customDeliveryLogin(Request $request)
@@ -64,6 +63,7 @@ class DeliveryController extends Controller
               ]);
           }
 
+          $request->session()->regenerate();
           session(['deliveryman'=>$d->username]);
           Session::save();
 
