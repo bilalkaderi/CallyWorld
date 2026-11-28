@@ -12,7 +12,7 @@
             <div class="tag"><strong>Email Verification</strong></div>
             <div class="ms-auto number">
               You have to verify your email by visiting this link below:
-            <a href="http://127.0.0.1:8000/verifiy/{{$token}}">Please visit this link..</a>
+            <a href="{{ route('verify', $token) }}">Please visit this link..</a>
           </div>
         </div>
     </div>

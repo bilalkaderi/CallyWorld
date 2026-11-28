@@ -34,6 +34,9 @@ class AdminController extends Controller
 
   public function returnPage(Request $request)
   {
+    // Only the admin pages themselves, never another view picked from the URL.
+    $pages = ['cart','category','client','comment','dashboard','orders','password','product','rate','report','user'];
+    abort_unless(in_array($request->page, $pages, true), 404);
     return view ("admin/$request->page");
   }
 
@@ -254,8 +257,6 @@ public function editProduct(Request $request){
       foreach($c as $c){
         $data = [
           'recipient'=>$c->email,
-          'from'=>'CallyWorld@management.com',
-          'fromName'=>'Bilal',
           'subject'=>'New Promotion',
           'photo'=>$p->photo,
           'description'=>$p->description,
@@ -266,7 +267,6 @@ public function editProduct(Request $request){
 
         Mail::send('layouts.email-newProduct', $data, function($message) use ($data) {
           $message->to($data['recipient'])
-          ->from($data['from'],$data['fromName'])
           ->subject($data['subject']);
         });
       }
@@ -277,8 +277,6 @@ public function editProduct(Request $request){
         foreach($c as $c){
           $data = [
             'recipient'=>$c->email,
-            'from'=>'CallyWorld@management.com',
-            'fromName'=>'Bilal',
             'subject'=>'New Product',
             'photo'=>$p->photo,
             'description'=>$p->description,
@@ -289,7 +287,6 @@ public function editProduct(Request $request){
 
           Mail::send('layouts.email-newProduct', $data, function($message) use ($data) {
             $message->to($data['recipient'])
-            ->from($data['from'],$data['fromName'])
             ->subject($data['subject']);
           });
         }
@@ -573,8 +570,6 @@ public function changePasswordUserAdmin(Request $request)
           $p=DB::table('product')->where('id','=',$o->productId)->first();
           $info = [
             'recipient'=>$u->email,
-            'from'=>'CallyWorld@management.com',
-            'fromName'=>'Bilal',
             'subject'=>'Attention: Order to be Packed',
             'productName'=>$p->name,
             'expDel'=>$o->expecting_delivery_date,
@@ -584,7 +579,6 @@ public function changePasswordUserAdmin(Request $request)
 
           Mail::send('layouts.email-alertSupplier', $info, function($message) use ($info) {
             $message->to($info['recipient'])
-            ->from($info['from'],$info['fromName'])
             ->subject($info['subject']);
           });
 

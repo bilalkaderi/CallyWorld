@@ -18,7 +18,7 @@
               <div class="alert alert-success" style="background-color:rgba(0,140,0,0.5);border:0.1px solid green;color:white;float:center">
                 Thank you for verifying your E-Mail, now you can return to our website with a verified account.
               </div>
-              <strong>Return to </strong><a href="http://127.0.0.1:8000">CallyWorld</a>
+              <strong>Return to </strong><a href="{{ route('home') }}">CallyWorld</a>
           </div>
         </div>
     </div>
