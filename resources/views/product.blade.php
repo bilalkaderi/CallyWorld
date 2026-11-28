@@ -78,7 +78,7 @@
       var comment = $("#comment").val();
       $.ajax({
         url:"{{ route('addcomment') }}",
-        method:'get',
+        method:'post',
         data:{id:id, cId:cId, comment:comment},
         success: function(output){
           if(output.success=='Sign in first!'){
