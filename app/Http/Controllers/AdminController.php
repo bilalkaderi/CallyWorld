@@ -59,7 +59,7 @@ class AdminController extends Controller
       $pSales=DB::table('orders')->where("productId","=",$pid)->where('status','=','Delivered')->sum('quantity');
       $prod=DB::table('product')->where("id","=",$pid)->first();
         $div.="<div>
-        <p>$prod->name <strong>$pSales</strong></p>
+        <p>".e($prod->name ?? "Deleted product")." <strong>$pSales</strong></p>
         </div>";
       }
 
@@ -170,14 +170,14 @@ public function addCategory(Request $request){
     ]);
 
   return response()->json([
-    'success' => "<tr id=''>
+    'success' => "<tr id='cat_".(int)$c->id."'>
       <th scope='row'>New</th>
-      <td>$request->name</td>
+      <td>".e($request->name)."</td>
       <td>0</td>
       <td>Now</td>
       <td>
         <button type='button' class='btn btn-info' data-toggle='modalUser' id='togglemodal' >Edit</button>
-        <button type='button' class='btn btn-light' onclick='deleteUser({{$c->id}})'>Remove</button>
+        <button type='button' class='btn btn-light' onclick='deleteCat(".(int)$c->id.")'>Remove</button>
       </td>
     </tr>"
   ]);
@@ -373,10 +373,10 @@ public function changePasswordUserAdmin(Request $request)
             $u = User::find($request->id);
             if($u!=null){
               $info="<tr><td rowspan='8' style='padding:35px;border-radius: 5px;background-color:#eef'>
-                        <img src='profiles/'.$u->photo class='photo' style='width:185px;height:190px;border-radius:4px'>
+                        <img src='profiles/".e($u->photo)."' class='photo' style='width:185px;height:190px;border-radius:4px'>
                     </td></tr>
-        				<tr><td>$u->name</td></tr>
-        				<tr><td>$u->email</td></tr>
+        				<tr><td>".e($u->name)."</td></tr>
+        				<tr><td>".e($u->email)."</td></tr>
                 <tr><td>$u->nbOfSales Sold Products</td></tr>
                 <tr><td>$u->reported times reported</td></tr>
                 <tr><td>Joined on $u->created_at</td></tr>
@@ -385,7 +385,7 @@ public function changePasswordUserAdmin(Request $request)
               $table='';
               if($r!=null){
                 foreach($r as $r){
-                  $table.="<tr id='$r->id'><td>$r->from</td><td>$r->reason</td><td>$r->blocked</td></tr>";
+                  $table.="<tr id='".(int)$r->id."'><td>".e($r->from)."</td><td>".e($r->reason)."</td><td>".e($r->blocked)."</td></tr>";
                 }
               }
               return response()->json([
@@ -400,15 +400,15 @@ public function changePasswordUserAdmin(Request $request)
             $c = Client::find($request->id);
             if($c!=null){
               $info="
-        				<tr><td>$c->name</td></tr>
-        				<tr><td>$c->email</td></tr>
+        				<tr><td>".e($c->name)."</td></tr>
+        				<tr><td>".e($c->email)."</td></tr>
                 <tr><td>Joined on $c->created_at</td></tr>
             </table>";
               $r = DB::table('report')->where('to', 'LIKE', '%client: '.$request->id.'%')->get();
               $table='';
               if($r!=null){
                 foreach($r as $r){
-                  $table.="<tr id='$r->id'><td>$r->from</td><td>$r->reason</td><td>$r->blocked</td></tr>";
+                  $table.="<tr id='".(int)$r->id."'><td>".e($r->from)."</td><td>".e($r->reason)."</td><td>".e($r->blocked)."</td></tr>";
                 }
               }
               return response()->json([
@@ -477,7 +477,7 @@ public function changePasswordUserAdmin(Request $request)
               elseif($c->status=='Not Delivered'){
                 $color='red';
               }
-              $td='<span class="dot" style="margin-right:20px;height: 15px;width: 15px;background-color:'.$color.';border-radius: 50%;display: inline-block;"></span>'.$c->status;
+              $td='<span class="dot" style="margin-right:20px;height: 15px;width: 15px;background-color:'.$color.';border-radius: 50%;display: inline-block;"></span>'.e($c->status);
               return response()->json([
                 'success' =>$td
               ]);
@@ -502,11 +502,11 @@ public function changePasswordUserAdmin(Request $request)
                   <div class='row' id='item_$p->id'>
                     <div class='col-lg-5 col-md-6 mb-4 mb-lg-0'>
                       <!-- Data -->
-                      <p><strong>$p->name</strong></p>
+                      <p><strong>".e($p->name)."</strong></p>
                       <p><strong>Quantity requested:</strong> $quantity</p>
                       <p><strong>Supplier's Stock:</strong> $p->stock</p>
                       <p><strong>Our Stock:</strong> $p->our_stock</p>
-                      <p>$p->description</p>
+                      <p>".e($p->description)."</p>
                       <p>Size: $p->width x $p->height</p>
                       <p>Expected Delivery Time: $p->expecting_delivery_time Days</p>
                       <!-- Data -->
