@@ -4,23 +4,19 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Hash;
 use Mail;
-use App\Models\Product;
-use App\Models\Country;
 use Session;
-use DB;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
+
+/**
+ * Sign-in, registration and profile settings for suppliers (artists) and admins.
+ */
 class CustomAuthController extends Controller
 {
 
     public function index()
     {
-        if (Auth::check() && session()->has('email')) {
-          $email=Session::get('email');
-          $user = DB::table('users')->where('email', $email)->first();
-          $userprod = DB::table('product')->where('userId', $user->id)->get();
-          return view('user2',['userprod'=>$userprod]);
-        }
+        // Signed-in users never get here: the guest middleware sends them to their dashboard.
         return view('auth.login');
     }
 
@@ -48,6 +44,8 @@ class CustomAuthController extends Controller
             }
           }
           else{
+            // An unverified account must not stay signed in.
+            Auth::logout();
             return redirect()->back()->with('notverified', 'You didn\'t verify your Email.');
           }
         }
@@ -62,17 +60,28 @@ class CustomAuthController extends Controller
         return view('auth.login');
     }
 
+    /**
+     * Saves an uploaded profile photo under public/profiles and returns its file name.
+     * The name is generated, never built from what the user typed.
+     */
+    private function storeProfilePhoto($file): string
+    {
+        $file_name = 'user_'.Str::random(16).'.'.$file->extension();
+        $file->move(public_path('profiles'), $file_name);
+        return $file_name;
+    }
+
     public function customRegistration(Request $request)
     {
         $request->validate([
           'name' => ['required', 'string', 'max:255'],
           'email' => ['required', 'string', 'email', 'max:255', 'unique:users'],
           'password' => ['required', 'string', 'min:8', 'confirmed'],
-          'phone' => ['required', 'string', 'min:8'],
-          'countryCode' => ['required'],
-          'photoprofile' => ['image','nullable'],
+          'phone' => ['required', 'string', 'min:8', 'max:20'],
+          'countryCode' => ['required', 'regex:/^[0-9]{1,4}$/'],
+          'address' => ['nullable', 'string', 'max:255'],
+          'photoprofile' => ['nullable', 'image', 'mimes:jpg,jpeg,png,gif,webp', 'max:5120'],
         ]);
-        $subscribers = [];
 
         $u = new User;
         $u->name = $request->name;
@@ -82,18 +91,11 @@ class CustomAuthController extends Controller
         $u->nbOfSales = '0';
         $u->reported='0';
         $u->address=$request->address;
-        $token = Str::random(40);
-        $u->verification_token=$token;
-        $u->subscribers=json_encode($subscribers);
-        //$data = $request->all();
-        //$this->create($data);
+        $u->verification_token=Str::random(40);
+        $u->subscribers=json_encode([]);
 
         if($request->hasFile('photoprofile')){
-          $file = $request->file('photoprofile');
-          $file_name = $u->name."_".$u->email.".".$file->extension();
-          $file->move('profiles', $file_name);//move the image
-          //update the name in the table
-          $u->photo = $file_name;
+          $u->photo = $this->storeProfilePhoto($request->file('photoprofile'));
         }
         $u->save();
 
@@ -101,30 +103,17 @@ class CustomAuthController extends Controller
           'recipient'=>$u->email,
           'to'=>$u->name,
           'token'=> $u->verification_token,
-          'from'=>'CallyWorld@management.com',
-          'fromName'=>'Bilal',
           'subject'=>'Verification Link'
         ];
 
         Mail::send('layouts.email-template', $data, function($message) use ($data) {
           $message->to($data['recipient'])
-          ->from($data['from'],$data['fromName'])
           ->subject($data['subject']);
         });
 
         return redirect()->route('register-user')->with('registered','Kindly check your an Email inbox with a link to verify your registered email.');
     }
 
-    /*public function create(array $data)
-    {
-      $u = User::create([
-        'name' => $data['name'],
-        'email' => $data['email'],
-        'password' => Hash::make($data['password']),
-        'phone' => $data['phone'],
-        'nbOfSales' => '0',
-      ]);
-    }*/
     public function verify(Request $request)
     {
         $user = User::where('verification_token','=',$request->token)->first();
@@ -135,25 +124,11 @@ class CustomAuthController extends Controller
         return redirect()->route('register-user')->with('verified','Your email is verified successfully.');
     }
 
-    public function returnCategoryToHome(Request $request){
-        $cat = Category::find($request->id);
-        return response()->json([
-            'categoryValue' => $cat->name
-            ]);
-    }
-    public function loggedin()
-    {
-        if(Auth::check()){
-            return view('login');
-        }
-
-        return redirect("login")->withSuccess('You are not allowed to access');
-    }
-
-    public function signOut() {
+    public function signOut(Request $request) {
         session()->pull('email');
         session()->pull('password'); // clears it from sessions created before this fix
         Auth::logout();
+        $request->session()->regenerate();
 
         return Redirect('login');
     }
@@ -161,45 +136,49 @@ class CustomAuthController extends Controller
 
     public function updateUser(Request $request)
     {
-            $u = User::find($request->id);
-            if($u!=null){
-              $u->name=$request->name;
-              $u->phone=$request->phone;
-              $u->aboutme=$request->aboutme;
-              $u->address=$request->address;
-              $u->card_number=$request->cardNumber;
+        $request->validate([
+          'name' => ['required', 'string', 'max:255'],
+          'phone' => ['nullable', 'string', 'max:30'],
+          'aboutme' => ['nullable', 'string', 'max:2000'],
+          'address' => ['nullable', 'string', 'max:255'],
+          'cardNumber' => ['nullable', 'string', 'max:30'],
+        ]);
 
-              if($request->hasFile('photo')){
-                $file = $request->file('photo');
-                $file_name = $u->name."_".$u->email.".".$file->extension();
-                $file->move('profiles', $file_name);//move the image
-                //update the name in the table
-                $u->photo = $file_name;
-              }
-              $u->save();
-              return response()->json([
-                'success' =>'Successfully Updated'
-              ]);
-            }
+        // Suppliers can only edit their own profile.
+        $u = Auth::user();
+        $u->name=$request->name;
+        $u->phone=$request->phone;
+        $u->aboutme=$request->aboutme;
+        $u->address=$request->address;
+        $u->card_number=$request->cardNumber;
+
+        if($request->hasFile('photo')){
+          $request->validate(['photo' => ['image', 'mimes:jpg,jpeg,png,gif,webp', 'max:5120']]);
+          $u->photo = $this->storeProfilePhoto($request->file('photo'));
         }
-
-
-
+        $u->save();
+        return response()->json([
+          'success' =>'Successfully Updated'
+        ]);
+    }
 
     public function changePassword(Request $request)
     {
-            $u = User::find($request->id);
-              if(Hash::check($request->oldpassword, $u->password)){
-                $u->password=Hash::make($request->newpassword);
-                $u->save();
-                return response()->json([
-                    'success' =>'Password changed successfully!'
-                    ]);
-              }
-              else{
-                  return response()->json([
-                  'success' =>'Old password is not correct.'
-                  ]);
-                }
-          }
+        $u = Auth::user();
+        if(!Hash::check((string)$request->oldpassword, $u->password)){
+          return response()->json([
+            'success' =>'Old password is not correct.'
+          ]);
+        }
+        if(strlen((string)$request->newpassword) < 8){
+          return response()->json([
+            'success' =>'The new password must be at least 8 characters.'
+          ]);
+        }
+        $u->password=Hash::make($request->newpassword);
+        $u->save();
+        return response()->json([
+          'success' =>'Password changed successfully!'
+        ]);
+    }
 }
