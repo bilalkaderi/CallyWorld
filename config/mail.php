@@ -91,8 +91,11 @@ return [
     |
     */
 
+    // Where the homepage contact form is delivered.
+    'contact_address' => env('MAIL_CONTACT_ADDRESS', env('MAIL_FROM_ADDRESS', 'no-reply@callyworld.test')),
+
     'from' => [
-        'address' => env('MAIL_FROM_ADDRESS', 'bilalkaderi7@gmail.com'),
+        'address' => env('MAIL_FROM_ADDRESS', 'no-reply@callyworld.test'),
         'name' => env('MAIL_FROM_NAME', 'CallyWorld'),
     ],
 
