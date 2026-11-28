@@ -671,6 +671,19 @@
   }
 </style>
 <script type="text/javascript">
+    // Show the server's message when a request is refused (missing field, wrong file type, ...).
+    $(document).ajaxError(function(event, xhr){
+      var r = xhr.responseJSON || {};
+      if (xhr.status == 422 && r.errors) {
+        alert(Object.values(r.errors)[0][0]);
+      } else if (xhr.status == 401 || xhr.status == 419) {
+        alert('Your session has expired. Please sign in again.');
+        window.location.href = "{{ route('login') }}";
+      } else if (xhr.status >= 400) {
+        alert(r.message || 'Something went wrong. Please try again.');
+      }
+    });
+
     var loadFile1 = function(event) {
       var image = document.getElementById('photoNew');
       image.src = "";

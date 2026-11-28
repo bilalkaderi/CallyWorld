@@ -62,10 +62,10 @@ class UserController extends Controller
             'name' => 'required|string|max:255',
             'price' => 'required|numeric|min:0',
             'type' => 'required|integer|exists:categories,id',
-            'stock' => 'nullable|integer|min:0',
-            'height' => 'nullable|numeric|min:0',
-            'width' => 'nullable|numeric|min:0',
-            'description' => 'nullable|string|max:5000',
+            'stock' => 'required|integer|min:0',
+            'height' => 'required|numeric|min:0',
+            'width' => 'required|numeric|min:0',
+            'description' => 'required|string|max:5000',
         ]);
     }
 
@@ -86,13 +86,14 @@ class UserController extends Controller
                           'description' => $request->description,
                           'height' => $request->height,
                           'width' => $request->width,
-                          'stock' => $request->stock ?? 0,
+                          'stock' => $request->stock,
                           'categoryId'=>$request->type,
                           'validated'=>'no',
                           'sales_after_promotion'=>0,
                           'our_stock'=>0,
                           'promotion'=>0,
                           'expecting_delivery_time'=>$time,
+                          'delivery_time_type'=>'days',
                       ]);
       $photo=$this->storeProductPhoto($request, $p);
       if($photo){
@@ -172,7 +173,7 @@ class UserController extends Controller
       $p->price=$request->price;
       $p->width=$request->width;
       $p->height=$request->height;
-      $p->stock=$request->stock ?? 0;
+      $p->stock=$request->stock;
       $p->promotion=$request->promotion ?? 0;
       $p->description=$request->description;
       $photo=$this->storeProductPhoto($request, $p);
