@@ -1,0 +1,54 @@
+# Render blueprint: the app on Render's free plan, with the database on
+# TiDB Cloud Starter (free, MySQL-compatible). Step by step: DEPLOY.md, section 2b.
+#
+# Values marked "sync: false" are asked for when the blueprint is created.
+services:
+  - type: web
+    name: callyworld
+    runtime: docker
+    plan: free
+    # Keep the app close to the database: pick the TiDB region nearest to this one.
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /
+    envVars:
+      - key: APP_KEY
+        sync: false
+      - key: APP_URL
+        sync: false
+      - key: DB_HOST
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_DATABASE
+        value: callyworld
+      - key: DB_PORT
+        value: "4000"
+      # TiDB Cloud only accepts encrypted connections.
+      - key: MYSQL_ATTR_SSL_CA
+        value: /etc/ssl/certs/ca-certificates.crt
+      - key: APP_NAME
+        value: CallyWorld
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: LOG_CHANNEL
+        value: stderr
+      - key: LOG_LEVEL
+        value: warning
+      - key: SESSION_SECURE_COOKIE
+        value: "true"
+      - key: TRUSTED_PROXIES
+        value: "*"
+      - key: RUN_MIGRATIONS
+        value: "true"
+      - key: SEED_DEMO_DATA
+        value: "true"
+      # No e-mail on the free setup: the demo accounts are already verified.
+      - key: MAIL_MAILER
+        value: log
+      - key: MAIL_FROM_ADDRESS
+        value: no-reply@callyworld.test
