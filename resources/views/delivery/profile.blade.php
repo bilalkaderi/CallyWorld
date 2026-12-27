@@ -105,7 +105,7 @@
     color: white;
     }
 </style>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.0-beta1/dist/css/bootstrap.min.css">
+<link rel="stylesheet" href="{{ asset('lib/bootstrap-5.0.0-beta1/bootstrap.min.css') }}">
 <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.7.2/css/all.css">
 <title>Delivery</title>
 <meta name="_token" content="{{csrf_token()}}">
